@@ -41,6 +41,7 @@ export default function App() {
     setCourses,
     setSettings,
     clearAllCourses,
+    cloud,
   } = useTimetableStore();
 
   const [now, setNow] = useState<Date>(() => new Date());
@@ -328,6 +329,7 @@ export default function App() {
           settings={settings}
           courseCount={courses.length}
           onUpdateSettings={setSettings}
+          cloud={cloud}
           year={year}
           semester={semester}
           onChangeYear={(next) => {

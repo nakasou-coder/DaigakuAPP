@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useCloudSync } from './useCloudSync';
 import { AcademicEvent } from '../data/academicCalendar';
 import { DEFAULT_SETTINGS } from '../data/defaultSettings';
 import { AppSettings, Course, Semester, Year, getSemester } from '../types/timetable';
@@ -12,49 +13,38 @@ interface PersistedState {
   settings: AppSettings;
 }
 
+function normalize(parsed: Partial<PersistedState>): PersistedState {
+  const settings: AppSettings = {
+    ...DEFAULT_SETTINGS,
+    ...(parsed.settings ?? {}),
+    showSixthPeriod: true,
+  };
+  // 学期の情報がない授業は、今の学期の授業として扱う
+  const semester = getSemester(new Date());
+  const courses = (Array.isArray(parsed.courses) ? parsed.courses : []).map((c) => ({
+    ...c,
+    year: c.year ?? settings.currentYear,
+    semester: c.semester ?? semester,
+  }));
+  return {
+    initialized: true,
+    courses,
+    events: Array.isArray(parsed.events) ? parsed.events : [],
+    settings,
+  };
+}
+
 function loadInitialState(): PersistedState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      return {
-        initialized: true,
-        courses: [],
-        events: [],
-        settings: DEFAULT_SETTINGS,
-      };
-    }
-    const parsed = JSON.parse(raw) as Partial<PersistedState>;
-    return {
-      initialized: true,
-      courses: Array.isArray(parsed.courses) ? parsed.courses : [],
-      events: Array.isArray(parsed.events) ? parsed.events : [],
-      settings: {
-        ...DEFAULT_SETTINGS,
-        ...(parsed.settings ?? {}),
-        showSixthPeriod: true,
-      },
-    };
+    return normalize(raw ? (JSON.parse(raw) as Partial<PersistedState>) : {});
   } catch {
-    return {
-      initialized: true,
-      courses: [],
-      events: [],
-      settings: DEFAULT_SETTINGS,
-    };
+    return normalize({});
   }
 }
 
 export function useTimetableStore() {
-  const [state, setState] = useState<PersistedState>(() => {
-    const loaded = loadInitialState();
-    // 学期の情報がない授業は、今の学期の授業として扱う
-    const semester = getSemester(new Date());
-    return { ...loaded, courses: loaded.courses.map((c) => ({
-      ...c,
-      year: c.year ?? loaded.settings.currentYear,
-      semester: c.semester ?? semester,
-    })) };
-  });
+  const [state, setState] = useState<PersistedState>(loadInitialState);
 
   useEffect(() => {
     try {
@@ -89,7 +79,10 @@ export function useTimetableStore() {
     setState((prev) => ({ ...prev, events: updater(prev.events) }));
   };
 
+  const cloud = useCloudSync(state, (remote) => setState(normalize(remote as Partial<PersistedState>)));
+
   return {
+    cloud,
     events: state.events,
     setEvents,
     courses: state.courses,

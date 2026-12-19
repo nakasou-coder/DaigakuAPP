@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Trash2, X } from 'lucide-react';
+import { CloudState } from '../hooks/useCloudSync';
 import { AppSettings, SEMESTER_LABELS, Semester, YEARS, Year } from '../types/timetable';
 
 interface SettingsModalProps {
   settings: AppSettings;
   courseCount: number;
   onUpdateSettings: (next: AppSettings) => void;
+  cloud: CloudState;
   year: Year;
   semester: Semester;
   onChangeYear: (year: Year) => void;
@@ -18,6 +20,7 @@ export function SettingsModal({
   settings,
   courseCount,
   onUpdateSettings,
+  cloud,
   year,
   semester,
   onChangeYear,
@@ -50,6 +53,42 @@ export function SettingsModal({
         </div>
 
         <div className="p-6 space-y-5">
+
+          <section className="space-y-2">
+            <h3 className="text-[13.5px] font-semibold text-slate-900">クラウド同期</h3>
+            {cloud.userEmail ? (
+              <>
+                <p className="text-[12.5px] text-slate-600 break-all">
+                  {cloud.userEmail} でログイン中（
+                  {cloud.status === 'synced' ? '同期済み' : cloud.status === 'syncing' ? '同期中…' : '同期できていません'}
+                  ）
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void cloud.signOut()}
+                  className="min-h-10 px-4 text-[13px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
+                >
+                  ログアウト
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="text-[12.5px] text-slate-600">
+                  Googleでログインすると、パソコンとスマホで同じデータを使えます。
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void cloud.signIn()}
+                  className="min-h-10 px-4 text-[13px] font-semibold text-white bg-[#1B5E20] hover:bg-[#164d1a] rounded-lg"
+                >
+                  Googleでログイン
+                </button>
+              </>
+            )}
+            {cloud.error && <p className="text-[12px] text-red-600">{cloud.error}</p>}
+          </section>
+
+          <div className="border-t border-slate-100" />
 
           <label className="flex items-center justify-between gap-4">
             <span className="text-[13.5px] font-semibold text-slate-900">学年</span>
