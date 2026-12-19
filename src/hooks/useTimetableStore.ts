@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useCloudSync } from './useCloudSync';
 import { AcademicEvent } from '../data/academicCalendar';
 import { DEFAULT_SETTINGS } from '../data/defaultSettings';
-import { AppSettings, Course, Semester, Year, getSemester } from '../types/timetable';
+import { AppSettings, Course, Semester, Year, getSemester, normalizeUrl } from '../types/timetable';
 
 const STORAGE_KEY = 'weekly_schedule_v1';
 
@@ -23,6 +23,8 @@ function normalize(parsed: Partial<PersistedState>): PersistedState {
   const semester = getSemester(new Date());
   const courses = (Array.isArray(parsed.courses) ? parsed.courses : []).map((c) => ({
     ...c,
+    // 保存データ由来のURLも、http/https 以外は使わない
+    assignments: (c.assignments ?? []).map((a) => ({ ...a, url: a.url ? normalizeUrl(a.url) : undefined })),
     year: c.year ?? settings.currentYear,
     semester: c.semester ?? semester,
   }));

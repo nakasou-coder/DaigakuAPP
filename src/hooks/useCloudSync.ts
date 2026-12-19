@@ -13,6 +13,21 @@ export interface CloudState {
   signOut: () => Promise<void>;
 }
 
+// この端末の識別子。自分が書き込んだ内容のエコーで、新しい編集を巻き戻さないために使う
+function getDeviceId(): string {
+  try {
+    let id = window.localStorage.getItem('device_id');
+    if (!id) {
+      id = crypto.randomUUID();
+      window.localStorage.setItem('device_id', id);
+    }
+    return id;
+  } catch {
+    return 'unknown';
+  }
+}
+const DEVICE_ID = getDeviceId();
+
 function message(e: unknown): string {
   const code = (e as { code?: string } | null)?.code;
   if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return '';
@@ -65,12 +80,14 @@ export function useCloudSync<T>(state: T, applyRemote: (remote: unknown) => void
           const json = JSON.stringify(stateRef.current);
           lastJson.current = json;
           loaded.current = true;
-          setDoc(ref, { json, updatedAt: serverTimestamp() }).catch(fail);
+          setDoc(ref, { json, by: DEVICE_ID, updatedAt: serverTimestamp() }).catch(fail);
           setStatus('synced');
           return;
         }
         const json = String(snap.data().json ?? '');
-        if (json && json !== lastJson.current) {
+        const fromThisDevice = snap.data().by === DEVICE_ID;
+        // ログイン直後の最初の1回は必ず取り込む。以降は他の端末の変更だけ取り込む
+        if (json && json !== lastJson.current && (!loaded.current || !fromThisDevice)) {
           lastJson.current = json;
           try {
             applyRef.current(JSON.parse(json));
@@ -92,7 +109,7 @@ export function useCloudSync<T>(state: T, applyRemote: (remote: unknown) => void
     if (json === lastJson.current) return;
     const timer = window.setTimeout(() => {
       lastJson.current = json;
-      setDoc(doc(db, 'users', user.uid), { json, updatedAt: serverTimestamp() }).catch((e) => {
+      setDoc(doc(db, 'users', user.uid), { json, by: DEVICE_ID, updatedAt: serverTimestamp() }).catch((e) => {
         setStatus('error');
         setError(message(e));
       });

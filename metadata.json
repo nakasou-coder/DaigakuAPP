@@ -1,6 +1,0 @@
-{
-  "name": "大学マネージャー",
-  "description": "大学生向けの週間時間割・出席・持ち物・課題の管理アプリ",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
